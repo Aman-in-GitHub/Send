@@ -100,6 +100,9 @@
 
 @layer components {
   .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     padding: 24px var(--gutter);
   }
 
@@ -369,6 +372,18 @@
   .btn svg {
     width: 18px;
     height: 18px;
+  }
+
+  .btn.is-small {
+    height: 36px;
+    padding: 0 14px;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .btn.is-small svg {
+    width: 16px;
+    height: 16px;
   }
 
   .btn:active {

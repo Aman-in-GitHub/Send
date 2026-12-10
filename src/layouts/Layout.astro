@@ -1,5 +1,6 @@
 ---
 import { Font } from "astro:assets";
+import Icon from "../components/Icon.astro";
 import "../styles/global.css";
 
 const title = "Send - files straight from your browser to theirs";
@@ -30,6 +31,9 @@ const description =
 			<a class="brand" href="/">
 				<svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56"/><path transform="translate(32 32) scale(.75)" d="M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z"/></svg>
 				send
+			</a>
+			<a class="btn is-small" href="https://github.com/Aman-in-GitHub/Send" target="_blank" rel="noreferrer">
+				<Icon name="github-logo" />GitHub
 			</a>
 		</header>
 
