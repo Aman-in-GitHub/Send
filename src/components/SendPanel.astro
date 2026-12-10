@@ -20,8 +20,11 @@ import Icon from "./Icon.astro";
 </div>
 
 <div data-for="share">
-	<h1 tabindex="-1" class="title is-compact">Ready to send.</h1>
-	<p class="lede">Keep this tab open until they're done.</p>
+	<h1 tabindex="-1" class="title">Ready to send.</h1>
+	<p class="lede" aria-live="polite">
+		<span id="receivers-empty">Waiting for someone to open the link</span>
+		<span id="receivers-count" hidden></span>
+	</p>
 
 	<div class="linkbox">
 		<input id="share-link" readonly aria-label="Share link" />
@@ -35,29 +38,25 @@ import Icon from "./Icon.astro";
 
 	<p class="alert" id="offline-alert" role="alert" hidden>Connection lost. Stop sharing and try again.</p>
 
-	<section class="card" aria-label="Receivers">
-		<div class="card-head" aria-live="polite">
-			<span id="receivers-empty">Waiting for someone…</span>
-			<span id="receivers-count" hidden></span>
-		</div>
-		<ul id="receivers"></ul>
-	</section>
-
-	<details class="card files">
-		<summary class="card-head"><span data-slot="share-summary"></span><Icon name="chevron" /></summary>
-		<ul id="share-files"></ul>
-	</details>
+	<div class="rows">
+		<ul id="receivers" aria-label="Receivers"></ul>
+		<details class="files">
+			<summary class="files-head"><span data-slot="share-summary"></span><Icon name="chevron" /></summary>
+			<ul id="share-files"></ul>
+		</details>
+	</div>
 
 	<div class="actions">
 		<button class="btn" type="button" data-action="stop-sharing">
 			<Icon name="x" />Stop sharing
 		</button>
+		<span class="hint">Keep this tab open until they're done</span>
 	</div>
 </div>
 
 <template id="receiver-template">
 	<li class="receiver">
-		<span class="receiver-name"></span>
+		<span class="receiver-name">Receiver</span>
 		<span class="receiver-status"></span>
 		<span class="meter"><span></span></span>
 	</li>

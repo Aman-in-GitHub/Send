@@ -345,6 +345,7 @@
   .actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 10px;
   }
 
@@ -432,25 +433,29 @@
     outline-offset: 3px;
   }
 
-  .card {
+  .rows {
     width: min(100%, 520px);
-    border-radius: 20px;
-    background: var(--blue-deep);
+    border-bottom: 1px solid var(--line);
     text-align: left;
   }
 
-  .card-head {
+  .files-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 15px 20px;
+    padding: 14px 0;
     color: var(--soft);
     font-size: 14px;
   }
 
-  .card-head + ul:not(:empty) {
-    border-top: 1px solid var(--line);
+  .actions:has(.hint) {
+    column-gap: 20px;
+  }
+
+  .hint {
+    color: var(--faint);
+    font-size: 14px;
   }
 
   .receiver,
@@ -470,12 +475,9 @@
     grid-template-columns: 1fr auto;
     align-items: center;
     gap: 8px 12px;
-    padding: 14px 20px;
-    font-size: 14px;
-  }
-
-  .receiver + .receiver {
+    padding: 14px 0;
     border-top: 1px solid var(--line);
+    font-size: 14px;
   }
 
   .receiver-status {
@@ -504,8 +506,19 @@
     color: var(--faint);
   }
 
+  .files {
+    border-top: 1px solid var(--line);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .files summary:hover {
+      color: var(--white);
+    }
+  }
+
   .files summary {
     cursor: pointer;
+    transition: color var(--fast) ease;
     list-style: none;
   }
 
@@ -526,14 +539,14 @@
   .files ul {
     max-height: 240px;
     overflow-y: auto;
-    padding: 6px 0;
+    padding: 0 0 10px;
   }
 
   .file {
     display: flex;
     justify-content: space-between;
     gap: 16px;
-    padding: 7px 20px;
+    padding: 6px 0;
     font-size: 14px;
   }
 

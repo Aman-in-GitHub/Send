@@ -19,7 +19,6 @@ import { keepAwake } from "./wake-lock.ts";
 
 let session: ShareSession | undefined;
 let unsubscribe: (() => void) | undefined;
-let joined = 0;
 const meters = new Map<string, SpeedMeter>();
 
 export function startSendFlow(): void {
@@ -67,7 +66,6 @@ async function share(picked: PickedFile[]): Promise<void> {
   setSlot("share-summary", describeFiles(files));
   renderFiles($("#share-files"), files);
   meters.clear();
-  joined = 0;
 
   unsubscribe = session.on("change", throttle(render, 150));
   render(session.state);
@@ -106,7 +104,6 @@ function render(state: ShareState): void {
     if (!row) {
       row = fromTemplate("receiver-template");
       row.dataset.id = receiver.id;
-      $(".receiver-name", row).textContent = `Receiver ${++joined}`;
       list.append(row);
     }
     const fraction = receiver.status === "done" ? 1 : receiver.bytes / (state.totalBytes || 1);
@@ -118,18 +115,15 @@ function render(state: ShareState): void {
     if (!seen.has(row.dataset.id ?? "")) row.remove();
   }
 
-  const done = state.receivers.filter((receiver) => receiver.status === "done").length;
   $("#receivers-empty").hidden = state.receivers.length > 0;
   const count = $("#receivers-count");
   count.hidden = state.receivers.length === 0;
-  count.textContent = `${pluralize(state.receivers.length, "receiver")}${done ? ` · ${done} done` : ""}`;
+  count.textContent = pluralize(state.receivers.length, "receiver");
   $("#offline-alert").hidden = state.online;
 
-  const active = state.receivers.filter((receiver) => receiver.status === "receiving");
-  const sent = active.reduce((sum, receiver) => sum + receiver.bytes, 0);
-  const total = active.length * state.totalBytes;
-  document.title = active.length
-    ? `${Math.floor((sent / (total || 1)) * 100)}% sent - Send`
+  const active = state.receivers.find((receiver) => receiver.status === "receiving");
+  document.title = active
+    ? `${Math.floor((active.bytes / (state.totalBytes || 1)) * 100)}% sent - Send`
     : DEFAULT_TITLE;
 }
 

@@ -29,6 +29,7 @@ export class ShareSession extends Emitter<{ change: ShareState }> {
   readonly #secret: LinkSecret;
   readonly #signaling: Signaling;
   readonly #uploads = new Map<string, Upload>();
+  #claimed = false;
 
   static async start(picked: PickedFile[]): Promise<ShareSession> {
     const secret = await LinkSecret.generate();
@@ -61,7 +62,7 @@ export class ShareSession extends Emitter<{ change: ShareState }> {
         status,
         bytes,
       })),
-      online: this.#signaling.open,
+      online: this.#claimed || this.#signaling.open,
     };
   }
 
@@ -83,8 +84,13 @@ export class ShareSession extends Emitter<{ change: ShareState }> {
           iceServers: this.#signaling.iceServers,
           signal: (data) => this.#signaling.send(data, message.peerId),
         };
-        const upload = new Upload(message.peerId, options, this.#picked, this.files, () =>
-          this.#changed(),
+        const upload = new Upload(
+          message.peerId,
+          options,
+          this.#picked,
+          this.files,
+          () => this.#uploadChanged(message.peerId),
+          () => this.#claim(message.peerId),
         );
         this.#uploads.set(message.peerId, upload);
         this.#changed();
@@ -105,6 +111,23 @@ export class ShareSession extends Emitter<{ change: ShareState }> {
     }
   }
 
+  #claim(id: string): boolean {
+    if (this.#claimed) return false;
+    this.#claimed = true;
+    this.#signaling.close();
+    for (const [other, upload] of this.#uploads) {
+      if (other === id) continue;
+      upload.close();
+      this.#uploads.delete(other);
+    }
+    return true;
+  }
+
+  #uploadChanged(id: string): void {
+    if (!this.#claimed && this.#uploads.get(id)?.status === "failed") this.#uploads.delete(id);
+    this.#changed();
+  }
+
   #changed(): void {
     this.emit("change", this.state);
   }
@@ -116,9 +139,9 @@ class Upload {
   readonly #peer: PeerConnection;
   readonly #picked: PickedFile[];
   readonly #onChange: () => void;
+  readonly #claim: () => boolean;
   readonly #acked = new Signal();
   #channel: SecureChannel | undefined;
-  #started = false;
 
   constructor(
     readonly id: string,
@@ -126,9 +149,11 @@ class Upload {
     picked: PickedFile[],
     manifest: FileEntry[],
     onChange: () => void,
+    claim: () => boolean,
   ) {
     this.#picked = picked;
     this.#onChange = onChange;
+    this.#claim = claim;
     this.#peer = PeerConnection.host(options);
     this.#peer.on("fail", () => this.#finish("failed"));
     this.#peer.on("open", (channel) => {
@@ -153,8 +178,7 @@ class Upload {
   #onMessage(message: ControlMessage): void {
     switch (message.type) {
       case "request":
-        if (this.#started) return;
-        this.#started = true;
+        if (!this.#claim()) return;
         this.#setStatus("receiving");
         void this.#send();
         break;

@@ -8,10 +8,12 @@ import Icon from "./Icon.astro";
 
 <div data-for="ready">
 	<h1 tabindex="-1" class="title is-compact" data-slot="ready-title"></h1>
-	<details class="card files">
-		<summary class="card-head"><span data-slot="ready-summary"></span><Icon name="chevron" /></summary>
-		<ul id="ready-files"></ul>
-	</details>
+	<div class="rows">
+		<details class="files">
+			<summary class="files-head"><span data-slot="ready-summary"></span><Icon name="chevron" /></summary>
+			<ul id="ready-files"></ul>
+		</details>
+	</div>
 	<div class="actions">
 		<button class="btn btn-primary" type="button" data-action="download">
 			<Icon name="download" />Download
