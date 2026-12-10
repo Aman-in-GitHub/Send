@@ -6,6 +6,8 @@
 #app[data-view="pick"] [data-for~="pick"],
 #app[data-view="opening"] [data-for~="opening"],
 #app[data-view="share"] [data-for~="share"],
+#app[data-view="sent"] [data-for~="sent"],
+#app[data-view="unsent"] [data-for~="unsent"],
 #app[data-view="connecting"] [data-for~="connecting"],
 #app[data-view="ready"] [data-for~="ready"],
 #app[data-view="receiving"] [data-for~="receiving"],
@@ -217,7 +219,7 @@
     transition: stroke-dashoffset var(--base) linear;
   }
 
-  #app[data-view="done"] .progress {
+  #app:is([data-view="done"], [data-view="sent"]) .progress {
     stroke-dasharray: none;
   }
 
@@ -500,10 +502,6 @@
     transform: scaleX(var(--progress, 0));
     transform-origin: left;
     transition: transform var(--base) linear;
-  }
-
-  .receiver[data-status="failed"] {
-    color: var(--faint);
   }
 
   .files {

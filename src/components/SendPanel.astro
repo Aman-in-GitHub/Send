@@ -54,6 +54,26 @@ import Icon from "./Icon.astro";
 	</div>
 </div>
 
+<div data-for="sent">
+	<h1 tabindex="-1" class="title">Sent.</h1>
+	<p class="lede" data-slot="sent-summary"></p>
+	<div class="actions">
+		<button class="btn btn-primary" type="button" data-action="send-more">
+			Send more<Icon name="arrow-right" />
+		</button>
+	</div>
+</div>
+
+<div data-for="unsent">
+	<h1 tabindex="-1" class="title is-compact">Didn't finish.</h1>
+	<p class="lede">The link only works once. Share again to send a new one.</p>
+	<div class="actions">
+		<button class="btn" type="button" data-action="send-more">
+			Share again<Icon name="arrow-right" />
+		</button>
+	</div>
+</div>
+
 <template id="receiver-template">
 	<li class="receiver">
 		<span class="receiver-name">Receiver</span>

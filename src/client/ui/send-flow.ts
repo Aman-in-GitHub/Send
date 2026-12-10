@@ -12,6 +12,7 @@ import {
   showView,
   throttle,
   toast,
+  type View,
 } from "./dom.ts";
 import { describeFiles, renderFiles } from "./files.ts";
 import { renderQr } from "./qr.ts";
@@ -39,7 +40,8 @@ export function startSendFlow(): void {
   onAction("share-link", () => {
     if (session) navigator.share({ title: "Files for you", url: session.link }).catch(() => {});
   });
-  onAction("stop-sharing", stop);
+  onAction("stop-sharing", () => end("pick"));
+  onAction("send-more", () => showView("pick"));
 
   listenForDrops();
   window.addEventListener("beforeunload", (event) => {
@@ -64,6 +66,7 @@ async function share(picked: PickedFile[]): Promise<void> {
   $("#native-share").hidden = typeof navigator.share !== "function";
   $("#receivers").replaceChildren();
   setSlot("share-summary", describeFiles(files));
+  setSlot("sent-summary", describeFiles(files));
   renderFiles($("#share-files"), files);
   meters.clear();
 
@@ -73,13 +76,13 @@ async function share(picked: PickedFile[]): Promise<void> {
   keepAwake(true);
 }
 
-function stop(): void {
+function end(view: View): void {
   unsubscribe?.();
   session?.stop();
   session = undefined;
   document.title = DEFAULT_TITLE;
   keepAwake(false);
-  showView("pick");
+  showView(view);
 }
 
 async function copyLink(): Promise<void> {
@@ -95,6 +98,10 @@ async function copyLink(): Promise<void> {
 }
 
 function render(state: ShareState): void {
+  if (!session) return;
+  const finished = state.receivers.find(({ status }) => status === "done" || status === "failed");
+  if (finished) return end(finished.status === "done" ? "sent" : "unsent");
+
   const list = $("#receivers");
   const seen = new Set<string>();
 
@@ -106,8 +113,7 @@ function render(state: ShareState): void {
       row.dataset.id = receiver.id;
       list.append(row);
     }
-    const fraction = receiver.status === "done" ? 1 : receiver.bytes / (state.totalBytes || 1);
-    row.dataset.status = receiver.status;
+    const fraction = receiver.bytes / (state.totalBytes || 1);
     $(".meter > span", row).style.setProperty("--progress", String(fraction));
     $(".receiver-status", row).textContent = statusText(receiver, fraction);
   }

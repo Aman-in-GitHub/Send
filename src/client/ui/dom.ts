@@ -1,4 +1,14 @@
-type View = "pick" | "opening" | "share" | "connecting" | "ready" | "receiving" | "done" | "failed";
+export type View =
+  | "pick"
+  | "opening"
+  | "share"
+  | "sent"
+  | "unsent"
+  | "connecting"
+  | "ready"
+  | "receiving"
+  | "done"
+  | "failed";
 
 export const DEFAULT_TITLE = document.title;
 

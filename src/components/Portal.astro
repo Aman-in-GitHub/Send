@@ -26,7 +26,7 @@ const errorIcons: Record<ReceiveError, IconName> = {
 			height="98.5"
 			rx="26"
 			pathLength="100"
-			data-for="opening connecting receiving done"></rect>
+			data-for="opening connecting receiving done sent"></rect>
 	</svg>
 
 	<div class="tile">
@@ -53,8 +53,12 @@ const errorIcons: Record<ReceiveError, IconName> = {
 			<span class="face-hint" data-slot="rate"></span>
 		</div>
 
-		<div class="face" data-for="done">
+		<div class="face" data-for="done sent">
 			<span class="bubble"><Icon name="check" /></span>
+		</div>
+
+		<div class="face" data-for="unsent">
+			<span class="bubble is-quiet"><Icon name="x" /></span>
 		</div>
 
 		<div class="face" data-for="failed">
