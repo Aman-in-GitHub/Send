@@ -67,11 +67,16 @@ export class ReceiveSession extends Emitter<{ change: ReceiveState }> {
     peer.on("open", (channel) => {
       this.#channel = channel;
       signaling.close();
-      channel.on("chunk", (chunk) => this.#chunks.push(chunk));
+      channel.on("chunk", (chunk) => {
+        if (this.#state.status === "receiving") this.#chunks.push(chunk);
+      });
       channel.on("message", (message) => this.#onMessage(message));
-      channel.on("close", () => {
-        this.#chunks.fail(new Error("Connection closed"));
-        this.#fail("sender-left");
+      channel.on("close", (reason) => {
+        peer.close();
+        if (this.#state.status === "receiving" && this.#state.bytes === this.#state.totalBytes) {
+          return;
+        }
+        this.#fail(reason === "tampered" ? "verification-failed" : "sender-left");
       });
     });
   }
@@ -81,7 +86,7 @@ export class ReceiveSession extends Emitter<{ change: ReceiveState }> {
     if (!channel || this.state.status !== "ready") return;
 
     this.#update({ status: "receiving" });
-    void channel.send({ type: "request" });
+    channel.send({ type: "request" });
 
     let saved = 0;
     let acked = 0;
@@ -98,7 +103,7 @@ export class ReceiveSession extends Emitter<{ change: ReceiveState }> {
             saved += length;
             if (saved - acked >= ACK_INTERVAL_BYTES) {
               acked = saved;
-              void channel.send({ type: "ack", bytes: saved });
+              channel.send({ type: "ack", bytes: saved });
             }
             this.#update({ bytes: saved });
           }
@@ -109,20 +114,20 @@ export class ReceiveSession extends Emitter<{ change: ReceiveState }> {
         }
       }
       await saver.finish();
-      await channel.send({ type: "ack", bytes: saved });
-      await channel.send({ type: "received" });
+      channel.send({ type: "ack", bytes: saved });
+      channel.send({ type: "received" });
       this.#update({ status: "done" });
     } catch (error) {
       await saver.abort(error).catch(() => {});
       if (this.#state.status === "receiving") {
-        void channel.send({ type: "cancel" }).catch(() => {});
+        channel.send({ type: "cancel" });
         this.#fail("save-failed");
       }
     }
   }
 
   cancel(): void {
-    void this.#channel?.send({ type: "cancel" }).catch(() => {});
+    this.#channel?.send({ type: "cancel" });
     this.#fail("cancelled");
   }
 

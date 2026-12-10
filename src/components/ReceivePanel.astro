@@ -3,11 +3,11 @@ import Icon from "./Icon.astro";
 ---
 
 <div data-for="connecting">
-	<h1 class="title is-compact">Connecting…</h1>
+	<h1 tabindex="-1" class="title is-compact">Connecting…</h1>
 </div>
 
 <div data-for="ready">
-	<h1 class="title is-compact" data-slot="ready-title"></h1>
+	<h1 tabindex="-1" class="title is-compact" data-slot="ready-title"></h1>
 	<details class="card files">
 		<summary class="card-head"><span data-slot="ready-summary"></span><Icon name="chevron" /></summary>
 		<ul id="ready-files"></ul>
@@ -20,7 +20,7 @@ import Icon from "./Icon.astro";
 </div>
 
 <div data-for="receiving">
-	<h1 class="title">Receiving…</h1>
+	<h1 tabindex="-1" class="title">Receiving…</h1>
 	<dl class="stats">
 		<div class="stat"><dt>Received</dt><dd data-slot="received">…</dd></div>
 		<div class="stat"><dt>Speed</dt><dd data-slot="rate">…</dd></div>
@@ -34,7 +34,7 @@ import Icon from "./Icon.astro";
 </div>
 
 <div data-for="done">
-	<h1 class="title">All done.</h1>
+	<h1 tabindex="-1" class="title">All done.</h1>
 	<p class="lede" data-slot="done-summary"></p>
 	<div class="actions">
 		<a class="btn btn-primary" href="/">Send your own<Icon name="arrow-right" /></a>
@@ -42,7 +42,7 @@ import Icon from "./Icon.astro";
 </div>
 
 <div data-for="failed">
-	<h1 class="title is-compact" data-slot="error-title"></h1>
+	<h1 tabindex="-1" class="title is-compact" data-slot="error-title"></h1>
 	<p class="lede" data-slot="error-detail"></p>
 	<div class="actions">
 		<a class="btn" href="/">Go to Send<Icon name="arrow-right" /></a>

@@ -9,6 +9,7 @@ import {
 import { Emitter } from "../lib/emitter.ts";
 
 const KEEPALIVE_MS = 25_000;
+const HANDSHAKE_TIMEOUT_MS = 10_000;
 
 export class SignalingError extends Error {
   constructor(readonly code: RoomError | "unreachable") {
@@ -23,14 +24,16 @@ export class Signaling extends Emitter<{ message: ServerMessage; close: undefine
   readonly #keepalive: ReturnType<typeof setInterval>;
 
   static connect(roomId: string, role: Role): Promise<Signaling> {
-    const url = new URL(`/api/room/${roomId}`, location.href);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    url.searchParams.set("role", role);
-
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(url);
+      const ws = new WebSocket(`/api/room/${roomId}?role=${role}`);
       const handshake = new AbortController();
       const { signal } = handshake;
+      const timer = setTimeout(() => {
+        handshake.abort();
+        ws.close();
+        reject(new SignalingError("unreachable"));
+      }, HANDSHAKE_TIMEOUT_MS);
+      signal.addEventListener("abort", () => clearTimeout(timer));
       ws.addEventListener(
         "message",
         ({ data }) => {
@@ -39,12 +42,20 @@ export class Signaling extends Emitter<{ message: ServerMessage; close: undefine
             handshake.abort();
             resolve(new Signaling(ws, message));
           } else if (message?.type === "error") {
+            handshake.abort();
             reject(new SignalingError(message.code));
           }
         },
         { signal },
       );
-      ws.addEventListener("close", () => reject(new SignalingError("unreachable")), { signal });
+      ws.addEventListener(
+        "close",
+        () => {
+          handshake.abort();
+          reject(new SignalingError("unreachable"));
+        },
+        { signal },
+      );
     });
   }
 

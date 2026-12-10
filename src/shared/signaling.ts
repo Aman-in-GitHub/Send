@@ -1,6 +1,6 @@
 export const ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{16}$/;
 export const MAX_GUESTS = 16;
-export const MAX_MESSAGE_BYTES = 64 * 1024;
+export const MAX_MESSAGE_LENGTH = 64 * 1024;
 
 export const PING = '{"type":"ping"}';
 export const PONG = '{"type":"pong"}';
@@ -8,7 +8,7 @@ export const PONG = '{"type":"pong"}';
 export type Role = "host" | "guest";
 
 export interface IceServer {
-  urls: string | string[];
+  urls: string[];
   username?: string;
   credential?: string;
 }

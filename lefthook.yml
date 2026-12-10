@@ -1,12 +1,12 @@
 pre-commit:
   commands:
     format:
-      run: bun run format
+      run: bun run format --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
     lint:
-      run: bun run lint
+      run: bun run lint {staged_files}
 
 pre-push:
   commands:
     deploy:
-      run: bun run deploy
+      run: bun run check && bun run deploy

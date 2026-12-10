@@ -89,6 +89,10 @@
     outline-offset: 3px;
   }
 
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+
   a {
     color: inherit;
   }
@@ -408,6 +412,11 @@
     outline: none;
   }
 
+  .linkbox:has(input:focus-visible) {
+    outline: 2px solid var(--white);
+    outline-offset: 3px;
+  }
+
   .card {
     width: min(100%, 520px);
     border-radius: 20px;
@@ -571,7 +580,6 @@
       translate var(--base) var(--ease-out);
   }
 
-  .toast:empty,
   .toast[data-hidden] {
     opacity: 0;
     translate: -50% var(--rise);

@@ -1,4 +1,4 @@
-import type { IceServer } from "../../shared/signaling.ts";
+import type { IceServer, Role } from "../../shared/signaling.ts";
 import { Emitter } from "../lib/emitter.ts";
 import { SecureChannel } from "./channel.ts";
 import { type LinkSecret, randomBytes, toBase64Url } from "./crypto.ts";
@@ -24,7 +24,6 @@ export class PeerConnection extends Emitter<{ open: SecureChannel; fail: PeerFai
   readonly #pc: RTCPeerConnection;
   readonly #options: PeerOptions;
   readonly #timeout: ReturnType<typeof setTimeout>;
-  #key: CryptoKey | undefined;
   #salt = "";
   #pendingCandidates: RTCIceCandidateInit[] = [];
   #done = false;
@@ -36,9 +35,7 @@ export class PeerConnection extends Emitter<{ open: SecureChannel; fail: PeerFai
   }
 
   static guest(options: PeerOptions): PeerConnection {
-    const peer = new PeerConnection(options);
-    peer.#pc.addEventListener("datachannel", ({ channel }) => peer.#adopt(channel, "guest"));
-    return peer;
+    return new PeerConnection(options);
   }
 
   private constructor(options: PeerOptions) {
@@ -56,24 +53,21 @@ export class PeerConnection extends Emitter<{ open: SecureChannel; fail: PeerFai
   }
 
   get chunkSize(): number {
-    const limit = this.#pc.sctp?.maxMessageSize || Number.POSITIVE_INFINITY;
-    return Math.max(
-      SAFE_CHUNK_BYTES - MESSAGE_OVERHEAD_BYTES,
-      Math.min(MAX_CHUNK_BYTES, limit - MESSAGE_OVERHEAD_BYTES),
-    );
+    const limit = this.#pc.sctp?.maxMessageSize ?? SAFE_CHUNK_BYTES;
+    return Math.min(MAX_CHUNK_BYTES, limit) - MESSAGE_OVERHEAD_BYTES;
   }
 
   async handle(data: SignalData): Promise<void> {
-    if (this.#done && data.kind !== "candidate") return;
+    if (this.#done) return;
+    if (data.kind === "candidate") {
+      if (this.#pc.remoteDescription) await this.#addCandidate(data.candidate);
+      else this.#pendingCandidates.push(data.candidate);
+      return;
+    }
     try {
-      switch (data.kind) {
-        case "offer":
-          return await this.#answer(data);
-        case "answer":
-          return await this.#accept(data);
-        case "candidate":
-          if (this.#pc.remoteDescription) await this.#pc.addIceCandidate(data.candidate);
-          else this.#pendingCandidates.push(data.candidate);
+      if (data.kind === "offer" && !this.#pc.remoteDescription) await this.#answer(data);
+      if (data.kind === "answer" && this.#pc.signalingState === "have-local-offer") {
+        await this.#accept(data);
       }
     } catch {
       this.#fail("connection-failed");
@@ -89,8 +83,7 @@ export class PeerConnection extends Emitter<{ open: SecureChannel; fail: PeerFai
   async #offer(): Promise<void> {
     const { secret, guestId, signal } = this.#options;
     this.#salt = toBase64Url(randomBytes(16));
-    this.#key = await secret.channelKey(this.#salt);
-    this.#adopt(this.#pc.createDataChannel("send"), "host");
+    this.#adopt(await secret.channelKey(this.#salt), "host");
 
     await this.#pc.setLocalDescription();
     const sdp = this.#pc.localDescription?.sdp ?? "";
@@ -103,8 +96,7 @@ export class PeerConnection extends Emitter<{ open: SecureChannel; fail: PeerFai
     if (!(await secret.verify(offerText(guestId, salt, sdp), mac))) {
       return this.#fail("verification-failed");
     }
-    this.#salt = salt;
-    this.#key = await secret.channelKey(salt);
+    this.#adopt(await secret.channelKey(salt), "guest");
     await this.#setRemote({ type: "offer", sdp });
 
     await this.#pc.setLocalDescription();
@@ -127,23 +119,22 @@ export class PeerConnection extends Emitter<{ open: SecureChannel; fail: PeerFai
   async #setRemote(description: RTCSessionDescriptionInit): Promise<void> {
     await this.#pc.setRemoteDescription(description);
     for (const candidate of this.#pendingCandidates.splice(0)) {
-      await this.#pc.addIceCandidate(candidate);
+      await this.#addCandidate(candidate);
     }
   }
 
-  #adopt(dc: RTCDataChannel, side: "host" | "guest"): void {
-    const key = this.#key;
-    if (!key) {
-      this.#fail("verification-failed");
-      return;
-    }
+  async #addCandidate(candidate: RTCIceCandidateInit): Promise<void> {
+    await this.#pc.addIceCandidate(candidate).catch(() => {});
+  }
+
+  #adopt(key: CryptoKey, side: Role): void {
+    const dc = this.#pc.createDataChannel("send", { negotiated: true, id: 0 });
     const channel = new SecureChannel(dc, key, side);
     const open = () => {
       clearTimeout(this.#timeout);
       this.emit("open", channel);
     };
-    if (dc.readyState === "open") open();
-    else dc.addEventListener("open", open, { once: true });
+    dc.addEventListener("open", open, { once: true });
   }
 
   #fail(reason: PeerFailure): void {

@@ -14,7 +14,7 @@ export type ControlMessage =
 
 export const MAX_CHUNK_BYTES = 256 * 1024;
 export const SAFE_CHUNK_BYTES = 64 * 1024;
-export const MESSAGE_OVERHEAD_BYTES = 1024;
+export const MESSAGE_OVERHEAD_BYTES = 17;
 export const ACK_INTERVAL_BYTES = 1024 * 1024;
 export const FLOW_WINDOW_BYTES = 16 * 1024 * 1024;
 

@@ -1,9 +1,10 @@
 import type { IceServer } from "../shared/signaling.ts";
 
-const STUN: IceServer = { urls: "stun:stun.cloudflare.com:3478" };
+const STUN: IceServer = { urls: ["stun:stun.cloudflare.com:3478"] };
 const CREDENTIAL_TTL_SECONDS = 24 * 60 * 60;
+const TURN_TIMEOUT_MS = 5000;
 
-export async function getIceServers(env: Env): Promise<IceServer[]> {
+export async function getIceServers(env: Env, roomId: string): Promise<IceServer[]> {
   const { TURN_KEY_ID: keyId, TURN_KEY_API_TOKEN: token } = env;
   if (!keyId || !token) return [STUN];
 
@@ -13,19 +14,15 @@ export async function getIceServers(env: Env): Promise<IceServer[]> {
       {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ ttl: CREDENTIAL_TTL_SECONDS }),
+        body: JSON.stringify({ ttl: CREDENTIAL_TTL_SECONDS, customIdentifier: roomId }),
+        signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
       },
     );
     if (!response.ok) throw new Error(`TURN API responded ${response.status}`);
     const { iceServers } = await response.json<{ iceServers: IceServer[] }>();
-    return iceServers.map(withoutPort53).filter((server) => server.urls.length > 0);
+    return iceServers;
   } catch (error) {
     console.error("Falling back to STUN only:", error);
     return [STUN];
   }
-}
-
-function withoutPort53(server: IceServer): IceServer {
-  const urls = [server.urls].flat().filter((url) => !/:53(\?|$)/.test(url));
-  return { ...server, urls };
 }

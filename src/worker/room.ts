@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import {
   type ClientMessage,
   MAX_GUESTS,
-  MAX_MESSAGE_BYTES,
+  MAX_MESSAGE_LENGTH,
   PING,
   PONG,
   type Role,
@@ -23,52 +23,54 @@ export class Room extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    if (request.headers.get("Upgrade") !== "websocket") {
-      return new Response("Expected a WebSocket upgrade", { status: 426 });
-    }
-    const role = new URL(request.url).searchParams.get("role");
-    if (role !== "host" && role !== "guest") {
-      return new Response("Unknown role", { status: 400 });
-    }
-
+    const role = new URL(request.url).searchParams.get("role") as Role;
     const { 0: client, 1: server } = new WebSocketPair();
     const error = this.admissionError(role);
-    const peer: Peer = { role, peerId: crypto.randomUUID() };
 
+    if (error) {
+      server.accept();
+      send(server, { type: "error", code: error });
+      server.close(4000, error);
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    const peer: Peer = { role, peerId: crypto.randomUUID() };
     this.ctx.acceptWebSocket(server, [role]);
     server.serializeAttachment(peer);
 
-    if (error) {
-      send(server, { type: "error", code: error });
-      server.close(4000, error);
-    } else {
-      const iceServers = await getIceServers(this.env);
-      send(server, { type: "welcome", peerId: peer.peerId, iceServers });
-      if (role === "guest") this.toHost({ type: "peer-joined", peerId: peer.peerId });
-    }
+    const iceServers = await getIceServers(this.env, this.ctx.id.name ?? "");
+    send(server, { type: "welcome", peerId: peer.peerId, iceServers });
+    if (role === "guest") this.toHost({ type: "peer-joined", peerId: peer.peerId });
 
     return new Response(null, { status: 101, webSocket: client });
   }
 
   override webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): void {
-    if (typeof raw !== "string" || raw.length > MAX_MESSAGE_BYTES) return;
+    if (typeof raw !== "string" || raw.length > MAX_MESSAGE_LENGTH) {
+      return ws.close(1009, "message-too-large");
+    }
 
-    let message: ClientMessage;
+    let message: ClientMessage | null;
     try {
       message = JSON.parse(raw);
     } catch {
       return;
     }
-    if (message.type !== "signal") return;
+    if (message?.type !== "signal") return;
 
     const from = peerOf(ws);
     const relayed: ServerMessage = { type: "signal", from: from.peerId, data: message.data };
     if (from.role === "guest") this.toHost(relayed);
-    else if (message.to) this.toGuest(message.to, relayed);
+    else if (typeof message.to === "string") this.toGuest(message.to, relayed);
   }
 
-  override webSocketClose(ws: WebSocket): void {
+  override webSocketClose(ws: WebSocket, code: number, reason: string): void {
     this.leave(ws);
+    try {
+      ws.close(code, reason);
+    } catch {
+      ws.close();
+    }
   }
 
   override webSocketError(ws: WebSocket): void {

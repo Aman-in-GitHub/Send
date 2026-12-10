@@ -1,23 +1,31 @@
 let wanted = false;
-let sentinel: WakeLockSentinel | undefined;
+let lock: Promise<WakeLockSentinel | undefined> | undefined;
 
-export async function keepAwake(on: boolean): Promise<void> {
+export function keepAwake(on: boolean): void {
   wanted = on;
-  if (on) return acquire();
-  await sentinel?.release();
-  sentinel = undefined;
+  if (on) acquire();
+  else release();
 }
 
-async function acquire(): Promise<void> {
-  if (!wanted || sentinel || !("wakeLock" in navigator) || document.visibilityState !== "visible") {
+function acquire(): void {
+  if (!wanted || lock || !("wakeLock" in navigator) || document.visibilityState !== "visible") {
     return;
   }
-  try {
-    sentinel = await navigator.wakeLock.request("screen");
-    sentinel.addEventListener("release", () => {
-      sentinel = undefined;
-    });
-  } catch {}
+  const pending = navigator.wakeLock.request("screen").catch(() => undefined);
+  lock = pending;
+  void pending.then((sentinel) => {
+    const forget = () => {
+      if (lock === pending) lock = undefined;
+    };
+    if (sentinel) sentinel.addEventListener("release", forget);
+    else forget();
+  });
 }
 
-document.addEventListener("visibilitychange", () => void acquire());
+function release(): void {
+  const pending = lock;
+  lock = undefined;
+  void pending?.then((sentinel) => sentinel?.release());
+}
+
+document.addEventListener("visibilitychange", acquire);

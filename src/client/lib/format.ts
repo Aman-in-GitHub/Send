@@ -1,14 +1,13 @@
 const UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
 
 export function formatBytes(bytes: number): string {
-  let value = bytes;
   let unit = 0;
-  while (value >= 1000 && unit < UNITS.length - 1) {
-    value /= 1000;
-    unit++;
-  }
-  const digits = unit === 0 || value >= 100 ? 0 : 1;
-  return `${value.toFixed(digits)} ${UNITS[unit]}`;
+  while (unit < UNITS.length - 1 && Number(fixed(bytes / 1000 ** unit, unit)) >= 1000) unit++;
+  return `${fixed(bytes / 1000 ** unit, unit)} ${UNITS[unit]}`;
+}
+
+function fixed(value: number, unit: number): string {
+  return value.toFixed(unit === 0 || value >= 100 ? 0 : 1);
 }
 
 export function formatDuration(totalSeconds: number): string {

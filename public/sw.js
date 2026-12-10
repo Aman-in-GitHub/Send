@@ -20,10 +20,17 @@ self.addEventListener("fetch", (event) => {
 function headersFor({ name, size }) {
   const headers = new Headers({
     "Content-Type": "application/octet-stream",
-    "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+    "Content-Disposition": `attachment; filename*=UTF-8''${encodeFilename(name)}`,
     "Content-Security-Policy": "default-src 'none'",
     "X-Content-Type-Options": "nosniff",
   });
   if (size !== undefined) headers.set("Content-Length", String(size));
   return headers;
+}
+
+function encodeFilename(name) {
+  return encodeURIComponent(name).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
 }

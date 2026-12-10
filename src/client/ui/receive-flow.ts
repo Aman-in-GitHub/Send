@@ -13,6 +13,7 @@ import {
   toast,
 } from "./dom.ts";
 import { describeFiles, renderFiles, titleFor } from "./files.ts";
+import { keepAwake } from "./wake-lock.ts";
 
 const ERRORS: Record<ReceiveError, [title: string, detail: string]> = {
   "invalid-link": ["This link isn't right.", "Check you copied all of it."],
@@ -46,13 +47,19 @@ export function startReceiveFlow(secret: string): void {
   void session.connect(secret);
 }
 
+let starting = false;
+
 async function download(session: ReceiveSession): Promise<void> {
+  if (starting) return;
+  starting = true;
   try {
     await session.download(await chooseSaver(session.state.files));
   } catch (error) {
     if (!(error instanceof DOMException && error.name === "AbortError")) {
       toast("Couldn't open a place to save the files.");
     }
+  } finally {
+    starting = false;
   }
 }
 
@@ -79,6 +86,7 @@ function render(state: ReceiveState, meter: SpeedMeter): void {
       setSlot("rate", rate ? `${formatBytes(rate)}/s` : "…");
       setSlot("eta", rate ? formatDuration((state.totalBytes - state.bytes) / rate) : "…");
       document.title = `${Math.floor(fraction * 100)}% - Send`;
+      keepAwake(true);
       showView("receiving");
       break;
     }
@@ -87,6 +95,7 @@ function render(state: ReceiveState, meter: SpeedMeter): void {
       setProgress(1);
       setSlot("done-summary", describeFiles(state.files));
       document.title = DEFAULT_TITLE;
+      keepAwake(false);
       showView("done");
       break;
 
@@ -100,6 +109,7 @@ function render(state: ReceiveState, meter: SpeedMeter): void {
       setSlot("error-title", title);
       setSlot("error-detail", detail);
       document.title = DEFAULT_TITLE;
+      keepAwake(false);
       showView("failed");
       break;
     }

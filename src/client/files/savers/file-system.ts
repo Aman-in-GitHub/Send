@@ -40,10 +40,23 @@ export async function pickDirectorySaver(): Promise<Saver> {
       for (const segment of segments) {
         folder = await folder.getDirectoryHandle(segment, { create: true });
       }
-      const file = await folder.getFileHandle(name, { create: true });
+      const file = await folder.getFileHandle(await freeName(folder, name), { create: true });
       return file.createWritable();
     },
     finish: async () => {},
     abort: async () => {},
   };
+}
+
+async function freeName(folder: FileSystemDirectoryHandle, name: string): Promise<string> {
+  const dot = name.lastIndexOf(".");
+  const [base, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  for (let copy = 0; ; copy++) {
+    const candidate = copy === 0 ? name : `${base} (${copy})${extension}`;
+    try {
+      await folder.getFileHandle(candidate);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotFoundError") return candidate;
+    }
+  }
 }

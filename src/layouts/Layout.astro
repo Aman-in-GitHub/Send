@@ -2,22 +2,16 @@
 import { Font } from "astro:assets";
 import "../styles/global.css";
 
-interface Props {
-	title?: string;
-	description?: string;
-}
-
-const {
-	title = "Send - files straight from your browser to theirs",
-	description = "Send files and folders of any size directly from one browser to another. Peer-to-peer, end-to-end encrypted, nothing stored on a server.",
-} = Astro.props;
+const title = "Send - files straight from your browser to theirs";
+const description =
+	"Send files and folders of any size directly from one browser to another. Peer-to-peer, end-to-end encrypted, nothing stored on a server.";
 ---
 
 <!doctype html>
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{title}</title>
 		<meta name="description" content={description} />
 		<meta name="referrer" content="no-referrer" />
@@ -41,6 +35,6 @@ const {
 
 		<slot />
 
-		<div class="toast" id="toast" role="status" aria-live="polite" data-hidden></div>
+		<div class="toast" id="toast" role="status" data-hidden></div>
 	</body>
 </html>

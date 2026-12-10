@@ -18,6 +18,8 @@ import { renderQr } from "./qr.ts";
 import { keepAwake } from "./wake-lock.ts";
 
 let session: ShareSession | undefined;
+let unsubscribe: (() => void) | undefined;
+let joined = 0;
 const meters = new Map<string, SpeedMeter>();
 
 export function startSendFlow(): void {
@@ -65,18 +67,20 @@ async function share(picked: PickedFile[]): Promise<void> {
   setSlot("share-summary", describeFiles(files));
   renderFiles($("#share-files"), files);
   meters.clear();
+  joined = 0;
 
-  session.on("change", throttle(render, 150));
+  unsubscribe = session.on("change", throttle(render, 150));
   render(session.state);
   showView("share");
-  void keepAwake(true);
+  keepAwake(true);
 }
 
 function stop(): void {
+  unsubscribe?.();
   session?.stop();
   session = undefined;
   document.title = DEFAULT_TITLE;
-  void keepAwake(false);
+  keepAwake(false);
   showView("pick");
 }
 
@@ -96,20 +100,20 @@ function render(state: ShareState): void {
   const list = $("#receivers");
   const seen = new Set<string>();
 
-  state.receivers.forEach((receiver, index) => {
+  for (const receiver of state.receivers) {
     seen.add(receiver.id);
     let row = list.querySelector<HTMLElement>(`[data-id="${receiver.id}"]`);
     if (!row) {
       row = fromTemplate("receiver-template");
       row.dataset.id = receiver.id;
-      $(".receiver-name", row).textContent = `Receiver ${index + 1}`;
+      $(".receiver-name", row).textContent = `Receiver ${++joined}`;
       list.append(row);
     }
     const fraction = receiver.status === "done" ? 1 : receiver.bytes / (state.totalBytes || 1);
     row.dataset.status = receiver.status;
     $(".meter > span", row).style.setProperty("--progress", String(fraction));
     $(".receiver-status", row).textContent = statusText(receiver, fraction);
-  });
+  }
   for (const row of list.querySelectorAll<HTMLElement>("[data-id]")) {
     if (!seen.has(row.dataset.id ?? "")) row.remove();
   }
@@ -166,14 +170,15 @@ function listenForDrops(): void {
   });
   window.addEventListener("dragover", (event) => {
     event.preventDefault();
-    if (event.dataTransfer)
-      event.dataTransfer.dropEffect = currentView() === "pick" ? "copy" : "none";
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = currentView() === "pick" && hasFiles(event) ? "copy" : "none";
+    }
   });
   window.addEventListener("drop", (event) => {
     event.preventDefault();
     depth = 0;
     setDragging(false);
-    if (currentView() !== "pick" || !event.dataTransfer) return;
+    if (currentView() !== "pick" || !event.dataTransfer || !hasFiles(event)) return;
     filesFromDrop(event.dataTransfer).then(share, () => toast("Couldn't read those files."));
   });
 }

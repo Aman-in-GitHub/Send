@@ -14,14 +14,21 @@ export function $<T extends Element = HTMLElement>(
 const app = $("#app");
 const ring = $<SVGElement>("#portal .progress");
 
+let target = app.dataset.view as View;
+
 export function currentView(): View {
-  return app.dataset.view as View;
+  return target;
 }
 
 export function showView(view: View): void {
-  if (currentView() === view) return;
+  if (target === view) return;
+  target = view;
   const apply = () => {
     app.dataset.view = view;
+    const focused = document.activeElement;
+    if (!focused || focused === document.body || !focused.checkVisibility()) {
+      app.querySelector<HTMLElement>(`.panel [data-for~="${view}"] h1`)?.focus();
+    }
   };
   if (document.startViewTransition && !document.hidden) {
     document.startViewTransition(apply);

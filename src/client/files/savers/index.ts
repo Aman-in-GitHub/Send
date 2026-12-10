@@ -9,8 +9,6 @@ export type { Saver } from "./types.ts";
 type Strategy = "stream" | "picker" | "memory";
 
 async function strategyFor(files: readonly FileEntry[]): Promise<Strategy> {
-  const forced = new URLSearchParams(location.search).get("saver");
-  if (forced === "stream" || forced === "picker" || forced === "memory") return forced;
   if (await prepareStreamDownload()) return "stream";
   if (files.length === 1 ? canPickFile : canPickDirectory) return "picker";
   return "memory";

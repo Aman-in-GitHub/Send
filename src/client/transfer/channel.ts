@@ -1,7 +1,8 @@
+import type { Role } from "../../shared/signaling.ts";
 import { Emitter } from "../lib/emitter.ts";
 import type { ControlMessage } from "./protocol.ts";
 
-type Side = "host" | "guest";
+type CloseReason = "closed" | "tampered";
 
 const CONTROL = 0;
 const CHUNK = 1;
@@ -14,7 +15,7 @@ const decoder = new TextDecoder();
 export class SecureChannel extends Emitter<{
   message: ControlMessage;
   chunk: Uint8Array<ArrayBuffer>;
-  close: undefined;
+  close: CloseReason;
 }> {
   readonly #dc: RTCDataChannel;
   readonly #key: CryptoKey;
@@ -24,9 +25,9 @@ export class SecureChannel extends Emitter<{
   #received = 0n;
   #sending: Promise<void> = Promise.resolve();
   #receiving: Promise<void> = Promise.resolve();
-  #closed = false;
+  readonly #abort = new AbortController();
 
-  constructor(dc: RTCDataChannel, key: CryptoKey, side: Side) {
+  constructor(dc: RTCDataChannel, key: CryptoKey, side: Role) {
     super();
     this.#dc = dc;
     this.#key = key;
@@ -40,27 +41,27 @@ export class SecureChannel extends Emitter<{
   }
 
   get closed(): boolean {
-    return this.#closed;
+    return this.#abort.signal.aborted;
   }
 
-  send(message: ControlMessage): Promise<void> {
-    return this.#enqueue(CONTROL, encoder.encode(JSON.stringify(message)));
+  send(message: ControlMessage): void {
+    this.#enqueue(CONTROL, encoder.encode(JSON.stringify(message))).catch(() => {});
   }
 
   sendChunk(bytes: Uint8Array): Promise<void> {
     return this.#enqueue(CHUNK, bytes);
   }
 
-  close(): void {
-    if (this.#closed) return;
-    this.#closed = true;
+  close(reason: CloseReason = "closed"): void {
+    if (this.closed) return;
+    this.#abort.abort();
     this.#dc.close();
-    this.emit("close", undefined);
+    this.emit("close", reason);
   }
 
   #enqueue(kind: number, body: Uint8Array): Promise<void> {
     const task = this.#sending.then(async () => {
-      if (this.#closed) throw new Error("Channel closed");
+      if (this.closed) throw new Error("Channel closed");
       const plaintext = new Uint8Array(body.byteLength + 1);
       plaintext[0] = kind;
       plaintext.set(body, 1);
@@ -75,7 +76,7 @@ export class SecureChannel extends Emitter<{
 
   #receive(data: ArrayBuffer): void {
     this.#receiving = this.#receiving.then(async () => {
-      if (this.#closed) return;
+      if (this.closed) return;
       try {
         const iv = nonce(this.#remoteSide, this.#received++);
         const plaintext = new Uint8Array(
@@ -85,21 +86,17 @@ export class SecureChannel extends Emitter<{
         if (plaintext[0] === CHUNK) this.emit("chunk", body);
         else this.emit("message", JSON.parse(decoder.decode(body)));
       } catch {
-        this.close();
+        this.close("tampered");
       }
     });
   }
 
   #drain(): Promise<void> {
     if (this.#dc.bufferedAmount <= HIGH_WATER_BYTES) return Promise.resolve();
+    const { signal } = this.#abort;
     return new Promise((resolve) => {
-      const done = () => {
-        this.#dc.removeEventListener("bufferedamountlow", done);
-        this.#dc.removeEventListener("close", done);
-        resolve();
-      };
-      this.#dc.addEventListener("bufferedamountlow", done);
-      this.#dc.addEventListener("close", done);
+      this.#dc.addEventListener("bufferedamountlow", () => resolve(), { once: true, signal });
+      signal.addEventListener("abort", () => resolve(), { once: true });
     });
   }
 }

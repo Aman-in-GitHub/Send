@@ -12,7 +12,6 @@ export default defineConfig({
       cssVariable: "--font-display",
       weights: [500, 600],
       styles: ["normal"],
-      subsets: ["latin"],
       fallbacks: ["system-ui", "sans-serif"],
     },
     {
@@ -21,7 +20,6 @@ export default defineConfig({
       cssVariable: "--font-sans",
       weights: [400, 500, 600],
       styles: ["normal"],
-      subsets: ["latin"],
       fallbacks: ["system-ui", "sans-serif"],
     },
   ],

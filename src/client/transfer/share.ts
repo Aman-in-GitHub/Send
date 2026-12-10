@@ -17,8 +17,6 @@ export interface Receiver {
 }
 
 export interface ShareState {
-  link: string;
-  files: FileEntry[];
   totalBytes: number;
   receivers: Receiver[];
   online: boolean;
@@ -57,8 +55,6 @@ export class ShareSession extends Emitter<{ change: ShareState }> {
 
   get state(): ShareState {
     return {
-      link: this.link,
-      files: this.files,
       totalBytes: totalSize(this.files),
       receivers: [...this.#uploads.values()].map(({ id, status, bytes }) => ({
         id,
@@ -140,7 +136,7 @@ class Upload {
       channel.on("message", (message) => this.#onMessage(message));
       channel.on("close", () => this.#finish("failed"));
       this.#setStatus("waiting");
-      void channel.send({ type: "manifest", files: manifest });
+      channel.send({ type: "manifest", files: manifest });
     });
   }
 
@@ -190,7 +186,7 @@ class Upload {
         sent += chunk.byteLength;
       }
     } catch {
-      if (!channel.closed) void channel.send({ type: "cancel" });
+      channel.send({ type: "cancel" });
       this.#finish("failed");
     }
   }

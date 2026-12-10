@@ -3,7 +3,7 @@ import Icon from "./Icon.astro";
 ---
 
 <div data-for="pick">
-	<h1 class="title">Send files, directly.</h1>
+	<h1 tabindex="-1" class="title">Send files, directly.</h1>
 	<p class="lede">End-to-end encrypted. No size limit.</p>
 	<div class="actions">
 		<button class="btn btn-primary" type="button" data-action="pick-files">
@@ -16,11 +16,11 @@ import Icon from "./Icon.astro";
 </div>
 
 <div data-for="opening">
-	<h1 class="title">Creating link…</h1>
+	<h1 tabindex="-1" class="title">Creating link…</h1>
 </div>
 
 <div data-for="share">
-	<h1 class="title is-compact">Ready to send.</h1>
+	<h1 tabindex="-1" class="title is-compact">Ready to send.</h1>
 	<p class="lede">Keep this tab open until they're done.</p>
 
 	<div class="linkbox">
@@ -33,10 +33,10 @@ import Icon from "./Icon.astro";
 		</button>
 	</div>
 
-	<p class="alert" id="offline-alert" hidden>Connection lost. Stop sharing and try again.</p>
+	<p class="alert" id="offline-alert" role="alert" hidden>Connection lost. Stop sharing and try again.</p>
 
 	<section class="card" aria-label="Receivers">
-		<div class="card-head">
+		<div class="card-head" aria-live="polite">
 			<span id="receivers-empty">Waiting for someone…</span>
 			<span id="receivers-count" hidden></span>
 		</div>
