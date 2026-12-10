@@ -1,0 +1,17 @@
+# astro
+dist/
+.astro/
+
+# dependencies
+node_modules/
+
+# environment variables
+.env*
+!.env.example
+.dev.vars*
+!.dev.vars.example
+
+# cloudflare
+.wrangler/
+.cloudflare/
+worker-configuration.d.ts

@@ -1,0 +1,13 @@
+{
+  "extends": "astro/tsconfigs/strictest",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "types": []
+  },
+  "include": [
+    "./**/*.ts",
+    "../shared/**/*.ts",
+    "../../cloudflare.config.ts",
+    "../../.cloudflare/types/index.d.ts"
+  ]
+}

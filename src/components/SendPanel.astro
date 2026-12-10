@@ -1,0 +1,64 @@
+---
+import Icon from "./Icon.astro";
+---
+
+<div data-for="pick">
+	<h1 class="title">Send files, directly.</h1>
+	<p class="lede">End-to-end encrypted. No size limit.</p>
+	<div class="actions">
+		<button class="btn btn-primary" type="button" data-action="pick-files">
+			<Icon name="file" />Choose files
+		</button>
+		<button class="btn" type="button" data-action="pick-folder">
+			<Icon name="folder" />Choose a folder
+		</button>
+	</div>
+</div>
+
+<div data-for="opening">
+	<h1 class="title">Creating link…</h1>
+</div>
+
+<div data-for="share">
+	<h1 class="title is-compact">Ready to send.</h1>
+	<p class="lede">Keep this tab open until they're done.</p>
+
+	<div class="linkbox">
+		<input id="share-link" readonly aria-label="Share link" />
+		<button class="btn btn-primary" type="button" data-action="copy-link">
+			<Icon name="copy" /><span data-slot="copy-label">Copy</span>
+		</button>
+		<button class="btn" type="button" data-action="share-link" id="native-share" aria-label="Share" hidden>
+			<Icon name="share" />
+		</button>
+	</div>
+
+	<p class="alert" id="offline-alert" hidden>Connection lost. Stop sharing and try again.</p>
+
+	<section class="card" aria-label="Receivers">
+		<div class="card-head">
+			<span id="receivers-empty">Waiting for someone…</span>
+			<span id="receivers-count" hidden></span>
+		</div>
+		<ul id="receivers"></ul>
+	</section>
+
+	<details class="card files">
+		<summary class="card-head"><span data-slot="share-summary"></span><Icon name="chevron" /></summary>
+		<ul id="share-files"></ul>
+	</details>
+
+	<div class="actions">
+		<button class="btn" type="button" data-action="stop-sharing">
+			<Icon name="x" />Stop sharing
+		</button>
+	</div>
+</div>
+
+<template id="receiver-template">
+	<li class="receiver">
+		<span class="receiver-name"></span>
+		<span class="receiver-status"></span>
+		<span class="meter"><span></span></span>
+	</li>
+</template>

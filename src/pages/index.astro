@@ -1,0 +1,33 @@
+---
+export const prerender = true;
+
+import Portal from "../components/Portal.astro";
+import ReceivePanel from "../components/ReceivePanel.astro";
+import SendPanel from "../components/SendPanel.astro";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout>
+	<main class="stage" id="app" data-view="pick">
+		<div class="panel">
+			<SendPanel />
+			<ReceivePanel />
+		</div>
+		<Portal />
+	</main>
+
+	<script is:inline>
+		if (location.hash.length > 1) document.getElementById("app").dataset.view = "connecting";
+	</script>
+
+	<input type="file" id="file-input" multiple hidden />
+	<input type="file" id="folder-input" webkitdirectory hidden />
+
+	<template id="file-template">
+		<li class="file"><span class="file-path"></span><span class="file-size"></span></li>
+	</template>
+
+	<script>
+		import "../client/main.ts";
+	</script>
+</Layout>

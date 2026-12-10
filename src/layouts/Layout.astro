@@ -1,0 +1,46 @@
+---
+import { Font } from "astro:assets";
+import "../styles/global.css";
+
+interface Props {
+	title?: string;
+	description?: string;
+}
+
+const {
+	title = "Send - files straight from your browser to theirs",
+	description = "Send files and folders of any size directly from one browser to another. Peer-to-peer, end-to-end encrypted, nothing stored on a server.",
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<meta name="referrer" content="no-referrer" />
+		<meta name="theme-color" content="#1d60f7" />
+		<meta property="og:title" content="Send" />
+		<meta property="og:description" content={description} />
+		<link rel="icon" href="/favicon.ico" sizes="48x48" />
+		<link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+		<link rel="manifest" href="/manifest.webmanifest" />
+		<Font cssVariable="--font-display" preload />
+		<Font cssVariable="--font-sans" preload />
+	</head>
+	<body>
+		<header class="top">
+			<a class="brand" href="/">
+				<svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56"/><path transform="translate(32 32) scale(.75)" d="M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z"/></svg>
+				send
+			</a>
+		</header>
+
+		<slot />
+
+		<div class="toast" id="toast" role="status" aria-live="polite" data-hidden></div>
+	</body>
+</html>

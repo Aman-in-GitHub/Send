@@ -1,0 +1,9 @@
+{
+  "extends": "astro/tsconfigs/strictest",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM"],
+    "types": []
+  },
+  "include": [".astro/types.d.ts", "src/**/*"],
+  "exclude": ["dist", "src/worker"]
+}
