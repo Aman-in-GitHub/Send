@@ -17,4 +17,3 @@ Pick your files and Send creates a link with a secret key in it. The key stays a
 - **Signaling**: Durable Objects with WebSockets
 - **Connection**: WebRTC with Cloudflare Realtime TURN
 - **Encryption**: Web Crypto (AES-GCM, HKDF, HMAC)
-- **Tooling**: Bun, TypeScript, Oxlint, Oxfmt
