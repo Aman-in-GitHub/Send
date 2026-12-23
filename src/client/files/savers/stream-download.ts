@@ -1,3 +1,5 @@
+import { delay } from "../../lib/async.ts";
+
 const WORKER_URL = "/sw.js";
 const SCOPE = "/_download/";
 const KEEPALIVE_MS = 10_000;
@@ -35,10 +37,6 @@ function activeWorker(registration: ServiceWorkerRegistration): Promise<ServiceW
       else if (worker.state === "redundant") resolve(undefined);
     });
   });
-}
-
-function delay(ms: number): Promise<undefined> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export async function streamDownload(name: string, size: number): Promise<WritableStream<Bytes>> {

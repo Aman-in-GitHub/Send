@@ -17,14 +17,14 @@ import { keepAwake } from "./wake-lock.ts";
 
 const ERRORS: Record<ReceiveError, [title: string, detail: string]> = {
   "invalid-link": ["This link isn't right.", "Check you copied all of it."],
-  "not-found": ["This link has expired.", "Ask the sender to share again."],
+  "not-found": ["This link isn't active.", "Ask the sender to open Send, or share again."],
   "room-full": ["Too many people at once.", "Try again in a minute."],
   unreachable: ["Couldn't reach Send.", "Check your connection."],
   "sender-left": ["The sender stopped sharing.", "Ask them to share again."],
   "connection-failed": ["Couldn't connect.", "Try another network, like mobile data."],
   "verification-failed": ["Connection not secure.", "Nothing was sent. Ask for a new link."],
-  cancelled: ["Download cancelled.", "Open the link again to restart."],
-  "save-failed": ["Couldn't save the files.", "Open the link again to retry."],
+  cancelled: ["Download cancelled.", "Links work once. Ask for a new one."],
+  "save-failed": ["Couldn't save the files.", "Links work once. Ask for a new one."],
 };
 
 export function startReceiveFlow(secret: string): void {

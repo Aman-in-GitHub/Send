@@ -40,6 +40,10 @@ export class AsyncQueue<T> implements AsyncIterableIterator<T> {
   }
 }
 
+export function delay(ms: number): Promise<undefined> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export class Signal {
   #waiters: Array<() => void> = [];
 

@@ -9,6 +9,7 @@ import {
 import { Emitter } from "../lib/emitter.ts";
 
 const KEEPALIVE_MS = 25_000;
+const PONG_TIMEOUT_MS = 8_000;
 const HANDSHAKE_TIMEOUT_MS = 10_000;
 
 export class SignalingError extends Error {
@@ -22,10 +23,12 @@ export class Signaling extends Emitter<{ message: ServerMessage; close: undefine
   readonly iceServers: IceServer[];
   readonly #ws: WebSocket;
   readonly #keepalive: ReturnType<typeof setInterval>;
+  #pongTimeout: ReturnType<typeof setTimeout> | undefined;
+  #ended = false;
 
-  static connect(roomId: string, role: Role): Promise<Signaling> {
+  static connect(roomId: string, role: Role, hostKey = ""): Promise<Signaling> {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(`/api/room/${roomId}?role=${role}`);
+      const ws = new WebSocket(`/api/room/${roomId}?role=${role}&key=${hostKey}`);
       const handshake = new AbortController();
       const { signal } = handshake;
       const timer = setTimeout(() => {
@@ -64,20 +67,25 @@ export class Signaling extends Emitter<{ message: ServerMessage; close: undefine
     this.#ws = ws;
     this.peerId = welcome.peerId;
     this.iceServers = welcome.iceServers;
-    this.#keepalive = setInterval(() => ws.send(PING), KEEPALIVE_MS);
+    this.#keepalive = setInterval(() => this.check(), KEEPALIVE_MS);
 
     ws.addEventListener("message", ({ data }) => {
+      clearTimeout(this.#pongTimeout);
       const message = parse(data);
       if (message) this.emit("message", message);
     });
-    ws.addEventListener("close", () => {
-      clearInterval(this.#keepalive);
-      this.emit("close", undefined);
-    });
+    ws.addEventListener("close", () => this.#lost());
   }
 
   get open(): boolean {
     return this.#ws.readyState === WebSocket.OPEN;
+  }
+
+  check(): void {
+    if (!this.open) return this.#lost();
+    this.#ws.send(PING);
+    clearTimeout(this.#pongTimeout);
+    this.#pongTimeout = setTimeout(() => this.#lost(), PONG_TIMEOUT_MS);
   }
 
   send(data: unknown, to?: string): void {
@@ -87,8 +95,16 @@ export class Signaling extends Emitter<{ message: ServerMessage; close: undefine
   }
 
   close(): void {
+    this.#ended = true;
     clearInterval(this.#keepalive);
+    clearTimeout(this.#pongTimeout);
     this.#ws.close(1000);
+  }
+
+  #lost(): void {
+    if (this.#ended) return;
+    this.close();
+    this.emit("close", undefined);
   }
 }
 

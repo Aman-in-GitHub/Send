@@ -1,9 +1,9 @@
 import type { ServerMessage } from "../../shared/signaling.ts";
 import { type PickedFile, readEntries } from "../files/collect.ts";
-import { Signal } from "../lib/async.ts";
+import { delay, Signal } from "../lib/async.ts";
 import { Emitter } from "../lib/emitter.ts";
 import type { SecureChannel } from "./channel.ts";
-import { LinkSecret } from "./crypto.ts";
+import { LinkSecret, randomBytes, toBase64Url } from "./crypto.ts";
 import { PeerConnection, type PeerOptions, type SignalData } from "./peer.ts";
 import {
   type ControlMessage,
@@ -13,6 +13,8 @@ import {
   totalSize,
 } from "./protocol.ts";
 import { Signaling } from "./signaling.ts";
+
+const RECONNECT_DELAY_MS = 2_000;
 
 type ReceiverStatus = "connecting" | "waiting" | "receiving" | "done" | "failed";
 
@@ -33,8 +35,10 @@ export class ShareSession extends Emitter<{ change: ShareState }> {
   readonly files: FileEntry[];
   readonly #picked: PickedFile[];
   readonly #secret: LinkSecret;
-  readonly #signaling: Signaling;
+  readonly #hostKey: string;
+  #signaling: Signaling;
   readonly #uploads = new Map<string, Upload>();
+  readonly #ended = new AbortController();
   #claimed = false;
 
   static async start(
@@ -42,28 +46,33 @@ export class ShareSession extends Emitter<{ change: ShareState }> {
     onProgress: (read: number) => void,
   ): Promise<ShareSession> {
     const secret = await LinkSecret.generate();
-    const [signaling, files] = await Promise.all([
-      Signaling.connect(secret.roomId, "host"),
-      readEntries(picked, onProgress),
-    ]);
-    return new ShareSession(picked, files, secret, signaling);
+    const hostKey = toBase64Url(randomBytes(16));
+    const files = await readEntries(picked, onProgress);
+    const signaling = await Signaling.connect(secret.roomId, "host", hostKey);
+    return new ShareSession(picked, files, secret, hostKey, signaling);
   }
 
   private constructor(
     picked: PickedFile[],
     files: FileEntry[],
     secret: LinkSecret,
+    hostKey: string,
     signaling: Signaling,
   ) {
     super();
     this.#picked = picked;
     this.#secret = secret;
+    this.#hostKey = hostKey;
     this.#signaling = signaling;
     this.link = `${location.origin}/#${secret.value}`;
     this.files = files;
 
-    signaling.on("message", (message) => this.#onSignaling(message));
-    signaling.on("close", () => this.#changed());
+    this.#listen(signaling);
+
+    const { signal } = this.#ended;
+    const check = () => this.#signaling.check();
+    document.addEventListener("visibilitychange", check, { signal });
+    window.addEventListener("online", check, { signal });
   }
 
   get state(): ShareState {
@@ -83,8 +92,30 @@ export class ShareSession extends Emitter<{ change: ShareState }> {
   }
 
   stop(): void {
+    this.#ended.abort();
     this.#signaling.close();
     for (const upload of this.#uploads.values()) upload.close();
+  }
+
+  #listen(signaling: Signaling): void {
+    signaling.on("message", (message) => this.#onSignaling(message));
+    signaling.on("close", () => void this.#reconnect());
+  }
+
+  async #reconnect(): Promise<void> {
+    const { signal } = this.#ended;
+    this.#changed();
+    while (!signal.aborted) {
+      try {
+        const signaling = await Signaling.connect(this.#secret.roomId, "host", this.#hostKey);
+        if (signal.aborted) return signaling.close();
+        this.#signaling = signaling;
+        this.#listen(signaling);
+        return this.#changed();
+      } catch {
+        await delay(RECONNECT_DELAY_MS);
+      }
+    }
   }
 
   #onSignaling(message: ServerMessage): void {
@@ -126,6 +157,7 @@ export class ShareSession extends Emitter<{ change: ShareState }> {
   #claim(id: string): boolean {
     if (this.#claimed) return false;
     this.#claimed = true;
+    this.#ended.abort();
     this.#signaling.close();
     for (const [other, upload] of this.#uploads) {
       if (other === id) continue;

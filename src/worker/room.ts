@@ -14,6 +14,8 @@ import { getIceServers } from "./ice.ts";
 interface Peer {
   role: Role;
   peerId: string;
+  hostKey: string | null;
+  replaced?: boolean;
 }
 
 export class Room extends DurableObject<Env> {
@@ -23,9 +25,14 @@ export class Room extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
-    const role = new URL(request.url).searchParams.get("role") as Role;
+    const { searchParams } = new URL(request.url);
+    const role = searchParams.get("role") as Role;
+    const hostKey = searchParams.get("key");
     const { 0: client, 1: server } = new WebSocketPair();
-    const error = this.admissionError(role);
+    const iceServers = this.admissionError(role, hostKey)
+      ? []
+      : await getIceServers(this.env, this.ctx.id.name ?? "");
+    const error = this.admissionError(role, hostKey);
 
     if (error) {
       server.accept();
@@ -34,11 +41,15 @@ export class Room extends DurableObject<Env> {
       return new Response(null, { status: 101, webSocket: client });
     }
 
-    const peer: Peer = { role, peerId: crypto.randomUUID() };
+    if (role === "host") {
+      for (const host of this.hosts()) {
+        host.serializeAttachment({ ...peerOf(host), replaced: true });
+      }
+    }
+    const peer: Peer = { role, peerId: crypto.randomUUID(), hostKey };
     this.ctx.acceptWebSocket(server, [role]);
     server.serializeAttachment(peer);
 
-    const iceServers = await getIceServers(this.env, this.ctx.id.name ?? "");
     send(server, { type: "welcome", peerId: peer.peerId, iceServers });
     if (role === "guest") this.toHost({ type: "peer-joined", peerId: peer.peerId });
 
@@ -78,7 +89,8 @@ export class Room extends DurableObject<Env> {
   }
 
   private leave(ws: WebSocket): void {
-    const { role, peerId } = peerOf(ws);
+    const { role, peerId, replaced } = peerOf(ws);
+    if (replaced) return;
     if (role === "host") {
       for (const guest of this.ctx.getWebSockets("guest")) {
         send(guest, { type: "host-left" });
@@ -89,16 +101,22 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  private admissionError(role: Role): RoomError | undefined {
-    const hosts = this.ctx.getWebSockets("host").length;
-    if (role === "host") return hosts > 0 ? "room-taken" : undefined;
-    if (hosts === 0) return "room-not-found";
+  private admissionError(role: Role, hostKey: string | null): RoomError | undefined {
+    const [host] = this.hosts();
+    if (role === "host") {
+      return host && peerOf(host).hostKey !== hostKey ? "room-taken" : undefined;
+    }
+    if (!host) return "room-not-found";
     if (this.ctx.getWebSockets("guest").length >= MAX_GUESTS) return "room-full";
     return undefined;
   }
 
+  private hosts(): WebSocket[] {
+    return this.ctx.getWebSockets("host").filter((ws) => !peerOf(ws).replaced);
+  }
+
   private toHost(message: ServerMessage): void {
-    for (const host of this.ctx.getWebSockets("host")) send(host, message);
+    for (const host of this.hosts()) send(host, message);
   }
 
   private toGuest(peerId: string, message: ServerMessage): void {

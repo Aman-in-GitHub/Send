@@ -61,12 +61,11 @@ export class ReceiveSession extends Emitter<{ change: ReceiveState }> {
 
     signaling.on("message", (message) => {
       if (message.type === "signal") void peer.handle(message.data as SignalData);
-      else if (message.type === "host-left") this.#fail("sender-left");
+      else if (message.type === "host-left" && !this.#channel) this.#fail("sender-left");
     });
     peer.on("fail", (reason) => this.#fail(reason));
     peer.on("open", (channel) => {
       this.#channel = channel;
-      signaling.close();
       channel.on("chunk", (chunk) => {
         if (this.#state.status === "receiving") this.#chunks.push(chunk);
       });
@@ -133,6 +132,7 @@ export class ReceiveSession extends Emitter<{ change: ReceiveState }> {
 
   #onMessage(message: ControlMessage): void {
     if (message.type === "manifest" && this.#state.status === "connecting") {
+      this.#signaling?.close();
       const files = [...this.#state.files, ...message.files];
       this.#update({
         status: message.more ? "connecting" : "ready",
