@@ -18,14 +18,13 @@ self.addEventListener("fetch", (event) => {
 });
 
 function headersFor({ name, size }) {
-  const headers = new Headers({
+  return new Headers({
     "Content-Type": "application/octet-stream",
+    "Content-Length": String(size),
     "Content-Disposition": `attachment; filename*=UTF-8''${encodeFilename(name)}`,
     "Content-Security-Policy": "default-src 'none'",
     "X-Content-Type-Options": "nosniff",
   });
-  if (size !== undefined) headers.set("Content-Length", String(size));
-  return headers;
 }
 
 function encodeFilename(name) {

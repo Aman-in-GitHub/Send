@@ -1,11 +1,17 @@
 import type { ServerMessage } from "../../shared/signaling.ts";
-import type { PickedFile } from "../files/collect.ts";
+import { type PickedFile, readEntries } from "../files/collect.ts";
 import { Signal } from "../lib/async.ts";
 import { Emitter } from "../lib/emitter.ts";
 import type { SecureChannel } from "./channel.ts";
 import { LinkSecret } from "./crypto.ts";
 import { PeerConnection, type PeerOptions, type SignalData } from "./peer.ts";
-import { type ControlMessage, type FileEntry, FLOW_WINDOW_BYTES, totalSize } from "./protocol.ts";
+import {
+  type ControlMessage,
+  type FileEntry,
+  FLOW_WINDOW_BYTES,
+  MANIFEST_BATCH_FILES,
+  totalSize,
+} from "./protocol.ts";
 import { Signaling } from "./signaling.ts";
 
 type ReceiverStatus = "connecting" | "waiting" | "receiving" | "done" | "failed";
@@ -31,24 +37,30 @@ export class ShareSession extends Emitter<{ change: ShareState }> {
   readonly #uploads = new Map<string, Upload>();
   #claimed = false;
 
-  static async start(picked: PickedFile[]): Promise<ShareSession> {
+  static async start(
+    picked: PickedFile[],
+    onProgress: (read: number) => void,
+  ): Promise<ShareSession> {
     const secret = await LinkSecret.generate();
-    const signaling = await Signaling.connect(secret.roomId, "host");
-    return new ShareSession(picked, secret, signaling);
+    const [signaling, files] = await Promise.all([
+      Signaling.connect(secret.roomId, "host"),
+      readEntries(picked, onProgress),
+    ]);
+    return new ShareSession(picked, files, secret, signaling);
   }
 
-  private constructor(picked: PickedFile[], secret: LinkSecret, signaling: Signaling) {
+  private constructor(
+    picked: PickedFile[],
+    files: FileEntry[],
+    secret: LinkSecret,
+    signaling: Signaling,
+  ) {
     super();
     this.#picked = picked;
     this.#secret = secret;
     this.#signaling = signaling;
     this.link = `${location.origin}/#${secret.value}`;
-    this.files = picked.map(({ file, path }) => ({
-      path,
-      size: file.size,
-      type: file.type,
-      lastModified: file.lastModified,
-    }));
+    this.files = files;
 
     signaling.on("message", (message) => this.#onSignaling(message));
     signaling.on("close", () => this.#changed());
@@ -161,7 +173,11 @@ class Upload {
       channel.on("message", (message) => this.#onMessage(message));
       channel.on("close", () => this.#finish("failed"));
       this.#setStatus("waiting");
-      channel.send({ type: "manifest", files: manifest });
+      for (let start = 0; start < manifest.length; start += MANIFEST_BATCH_FILES) {
+        const end = start + MANIFEST_BATCH_FILES;
+        const files = manifest.slice(start, end);
+        channel.send({ type: "manifest", files, more: end < manifest.length });
+      }
     });
   }
 

@@ -4,8 +4,6 @@ import { canPickDirectory, canPickFile, pickDirectorySaver, pickFileSaver } from
 import { prepareStreamDownload } from "./stream-download.ts";
 import type { Saver } from "./types.ts";
 
-export type { Saver } from "./types.ts";
-
 type Strategy = "stream" | "picker" | "memory";
 
 async function strategyFor(files: readonly FileEntry[]): Promise<Strategy> {

@@ -6,12 +6,13 @@ export interface FileEntry {
 }
 
 export type ControlMessage =
-  | { type: "manifest"; files: FileEntry[] }
+  | { type: "manifest"; files: FileEntry[]; more: boolean }
   | { type: "request" }
   | { type: "ack"; bytes: number }
   | { type: "received" }
   | { type: "cancel" };
 
+export const MANIFEST_BATCH_FILES = 100;
 export const MAX_CHUNK_BYTES = 256 * 1024;
 export const SAFE_CHUNK_BYTES = 64 * 1024;
 export const MESSAGE_OVERHEAD_BYTES = 17;

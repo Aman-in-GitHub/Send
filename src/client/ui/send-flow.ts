@@ -8,6 +8,7 @@ import {
   fromTemplate,
   onAction,
   setDragging,
+  setProgress,
   setSlot,
   showView,
   throttle,
@@ -26,14 +27,15 @@ export function startSendFlow(): void {
   const fileInput = $<HTMLInputElement>("#file-input");
   const folderInput = $<HTMLInputElement>("#folder-input");
 
-  onAction("pick-files", () => fileInput.click());
-  onAction("pick-folder", () => folderInput.click());
+  onAction("pick-files", () => openPicker(fileInput));
+  onAction("pick-folder", () => openPicker(folderInput));
   for (const input of [fileInput, folderInput]) {
     input.addEventListener("change", () => {
       const picked = filesFromInput(input);
       input.value = "";
       void share(picked);
     });
+    input.addEventListener("cancel", () => showView("pick"));
   }
 
   onAction("copy-link", () => void copyLink());
@@ -49,12 +51,30 @@ export function startSendFlow(): void {
   });
 }
 
-async function share(picked: PickedFile[]): Promise<void> {
-  if (picked.length === 0) return toast("There's nothing in there to send.");
+function openPicker(input: HTMLInputElement): void {
+  showOpening("Waiting for your files");
+  input.click();
+}
 
+function showOpening(status: string): void {
+  setSlot("opening-status", status);
+  $("#app").removeAttribute("data-progress");
   showView("opening");
+}
+
+async function share(picked: PickedFile[]): Promise<void> {
+  if (picked.length === 0) {
+    showView("pick");
+    return toast("There's nothing in there to send.");
+  }
+
+  showOpening("Creating your link");
   try {
-    session = await ShareSession.start(picked);
+    session = await ShareSession.start(picked, (read) => {
+      setSlot("opening-status", `Reading ${read} of ${pluralize(picked.length, "file")}`);
+      setProgress(read / picked.length);
+      $("#app").setAttribute("data-progress", "");
+    });
   } catch {
     showView("pick");
     return toast("Couldn't create a link. Check your connection and try again.");

@@ -65,6 +65,7 @@
   html {
     -webkit-text-size-adjust: none;
     text-size-adjust: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -147,6 +148,7 @@
 
   .panel > div {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
     align-content: start;
   }
@@ -223,7 +225,7 @@
     stroke-dasharray: none;
   }
 
-  #app:is([data-view="opening"], [data-view="connecting"]) .progress {
+  #app:is([data-view="opening"], [data-view="connecting"]):not([data-progress]) .progress {
     stroke-dasharray: 22 78;
     animation: spin 1s linear infinite;
   }
@@ -506,6 +508,22 @@
 
   .files {
     border-top: 1px solid var(--line);
+    interpolate-size: allow-keywords;
+  }
+
+  .files::details-content {
+    height: 0;
+    opacity: 0;
+    overflow: clip;
+    transition:
+      height var(--base) var(--ease-out),
+      opacity var(--base) var(--ease-out),
+      content-visibility var(--base) allow-discrete;
+  }
+
+  .files[open]::details-content {
+    height: auto;
+    opacity: 1;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -527,7 +545,7 @@
   .files summary svg {
     width: 16px;
     height: 16px;
-    transition: rotate var(--fast) var(--ease-out);
+    transition: rotate var(--base) var(--ease-out);
   }
 
   .files[open] summary svg {

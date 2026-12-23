@@ -1,6 +1,27 @@
+import type { FileEntry } from "../transfer/protocol.ts";
+
+const MAX_BLOCK_MS = 50;
+
 export interface PickedFile {
   file: File;
   path: string;
+}
+
+export async function readEntries(
+  picked: readonly PickedFile[],
+  onProgress: (read: number) => void,
+): Promise<FileEntry[]> {
+  const entries: FileEntry[] = [];
+  let lastPause = performance.now();
+  for (const { file, path } of picked) {
+    entries.push({ path, size: file.size, type: file.type, lastModified: file.lastModified });
+    if (performance.now() - lastPause > MAX_BLOCK_MS) {
+      onProgress(entries.length);
+      await new Promise((resolve) => setTimeout(resolve));
+      lastPause = performance.now();
+    }
+  }
+  return entries;
 }
 
 export async function filesFromDrop(dataTransfer: DataTransfer): Promise<PickedFile[]> {

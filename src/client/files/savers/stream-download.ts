@@ -41,7 +41,7 @@ function delay(ms: number): Promise<undefined> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function streamDownload(name: string, size?: number): Promise<WritableStream<Bytes>> {
+export async function streamDownload(name: string, size: number): Promise<WritableStream<Bytes>> {
   const active = await prepareStreamDownload();
   if (!active) throw new Error("Streamed downloads are unavailable");
 

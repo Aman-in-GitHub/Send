@@ -66,19 +66,18 @@ export function fromTemplate(id: string): HTMLElement {
   return template.content.firstElementChild?.cloneNode(true) as HTMLElement;
 }
 
-type ActionHandler = (element: HTMLElement) => void;
-const actions = new Map<string, ActionHandler>();
+const actions = new Map<string, () => void>();
 
-export function onAction(name: string, handler: ActionHandler): void {
+export function onAction(name: string, handler: () => void): void {
   actions.set(name, handler);
 }
 
 document.addEventListener("click", (event) => {
   const element = (event.target as Element | null)?.closest<HTMLElement>("[data-action]");
   const handler = element && actions.get(element.dataset.action ?? "");
-  if (!element || !handler) return;
+  if (!handler) return;
   event.preventDefault();
-  handler(element);
+  handler();
 });
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -91,7 +90,7 @@ export function toast(message: string): void {
   toastTimer = setTimeout(() => element.setAttribute("data-hidden", ""), 4500);
 }
 
-export function throttle<T>(fn: (value: T) => void, ms = 100): (value: T) => void {
+export function throttle<T>(fn: (value: T) => void, ms: number): (value: T) => void {
   let latest: T;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let last = 0;

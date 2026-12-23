@@ -133,10 +133,11 @@ export class ReceiveSession extends Emitter<{ change: ReceiveState }> {
 
   #onMessage(message: ControlMessage): void {
     if (message.type === "manifest" && this.#state.status === "connecting") {
+      const files = [...this.#state.files, ...message.files];
       this.#update({
-        status: "ready",
-        files: message.files,
-        totalBytes: totalSize(message.files),
+        status: message.more ? "connecting" : "ready",
+        files,
+        totalBytes: totalSize(files),
       });
     } else if (message.type === "cancel") {
       this.#fail("sender-left");

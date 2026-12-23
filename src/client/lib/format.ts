@@ -29,7 +29,8 @@ export class SpeedMeter {
   #lastTime = 0;
   #rate = 0;
 
-  update(bytes: number, now = performance.now()): number {
+  update(bytes: number): number {
+    const now = performance.now();
     if (this.#lastTime === 0) {
       this.#lastTime = now;
       this.#lastBytes = bytes;
